@@ -85,5 +85,34 @@ func (response *TransactionStatusResponse) IsInProgress() bool {
 
 // IsNotPerformed checks if the transaction was not performed
 func (response *TransactionStatusResponse) IsNotPerformed() bool {
-	return response.Code == 51314 || response.Code == 40618 || response.Message == "System response mismatch" || response.Message == "Transaction not found" || (response.Result != nil && response.Result.ErrorCode != nil && *response.Result.ErrorCode == 40618) || (response.Result != nil && response.Result.ErrorCode != nil && *response.Result.ErrorCode == 51314) || (response.Result != nil && response.Result.ErrorCode != nil && *response.Result.ErrorCode == 40614) || (response.Result != nil && response.Result.ErrorCode != nil && *response.Result.ErrorCode == 50413)
+	if isNotPerformedResponse(response.Code, response.Message) {
+		return true
+	}
+
+	return response.Result != nil &&
+		response.Result.ErrorCode != nil &&
+		isNotPerformedResultErrorCode(*response.Result.ErrorCode)
+}
+
+func isNotPerformedResponse(code int, message string) bool {
+	switch code {
+	case 51314, 40618:
+		return true
+	}
+
+	switch message {
+	case "System response mismatch", "Transaction not found":
+		return true
+	default:
+		return false
+	}
+}
+
+func isNotPerformedResultErrorCode(code int) bool {
+	switch code {
+	case 40618, 51314, 40614, 50413:
+		return true
+	default:
+		return false
+	}
 }

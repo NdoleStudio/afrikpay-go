@@ -2,6 +2,7 @@ package afrikpay
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/NdoleStudio/afrikpay-go/internal/stubs"
@@ -19,57 +20,46 @@ func TestTransactionStatusResponse_DecodesReferenceToken(t *testing.T) {
 	assert.Equal(t, "8844-9878-2415-5207-7373", response.Result.Reference.Token)
 }
 
-func TestTransactionStatusResponse_IsNotPerformed_WithCode51314(t *testing.T) {
-	// Arrange
-	response := &TransactionStatusResponse{
-		Code:    51314,
-		Message: "System response mismatch",
+func TestTransactionStatusResponse_IsNotPerformed(t *testing.T) {
+	tests := []struct {
+		name            string
+		code            int
+		message         string
+		resultErrorCode *int
+		expected        bool
+	}{
+		{name: "response code 51314", code: 51314, expected: true},
+		{name: "response code 40618", code: 40618, expected: true},
+		{name: "system response mismatch", message: "System response mismatch", expected: true},
+		{name: "transaction not found", message: "Transaction not found", expected: true},
+		{name: "result error code 40618", resultErrorCode: intPointer(40618), expected: true},
+		{name: "result error code 51314", resultErrorCode: intPointer(51314), expected: true},
+		{name: "result error code 40614", resultErrorCode: intPointer(40614), expected: true},
+		{name: "result error code 50413", resultErrorCode: intPointer(50413), expected: true},
+		{name: "successful response", code: 200, message: "success", expected: false},
+		{name: "unknown result error code", resultErrorCode: intPointer(500), expected: false},
 	}
 
-	// Act & Assert
-	assert.True(t, response.IsNotPerformed())
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			response := &TransactionStatusResponse{
+				Code:    test.code,
+				Message: test.message,
+			}
+
+			if test.resultErrorCode != nil {
+				err := json.Unmarshal(
+					[]byte(fmt.Sprintf(`{"result":{"errorCode":%d}}`, *test.resultErrorCode)),
+					response,
+				)
+				require.NoError(t, err)
+			}
+
+			assert.Equal(t, test.expected, response.IsNotPerformed())
+		})
+	}
 }
 
-func TestTransactionStatusResponse_IsNotPerformed_WithCode40618(t *testing.T) {
-	// Arrange
-	response := &TransactionStatusResponse{
-		Code:    40618,
-		Message: "Transaction not found",
-	}
-
-	// Act & Assert
-	assert.True(t, response.IsNotPerformed())
-}
-
-func TestTransactionStatusResponse_IsNotPerformed_WithMessageSystemResponseMismatch(t *testing.T) {
-	// Arrange
-	response := &TransactionStatusResponse{
-		Code:    0,
-		Message: "System response mismatch",
-	}
-
-	// Act & Assert
-	assert.True(t, response.IsNotPerformed())
-}
-
-func TestTransactionStatusResponse_IsNotPerformed_WithMessageTransactionNotFound(t *testing.T) {
-	// Arrange
-	response := &TransactionStatusResponse{
-		Code:    0,
-		Message: "Transaction not found",
-	}
-
-	// Act & Assert
-	assert.True(t, response.IsNotPerformed())
-}
-
-func TestTransactionStatusResponse_IsNotPerformed_ReturnsFalseForSuccessfulResponse(t *testing.T) {
-	// Arrange
-	response := &TransactionStatusResponse{
-		Code:    200,
-		Message: "success",
-	}
-
-	// Act & Assert
-	assert.False(t, response.IsNotPerformed())
+func intPointer(value int) *int {
+	return &value
 }
